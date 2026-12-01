@@ -1,6 +1,7 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
 import { ChallengerPage } from './ChallengerPage'
+import { FairnessPage } from './FairnessPage'
 import defaultFindingPolicyJson from './finding-policy.default.json'
 import { generateSelfContainedReport, type ReportFinding, type ReportInput } from './report'
 
@@ -29,8 +30,8 @@ type DatasetPreview = {
 }
 
 type UploadStatus = 'idle' | 'selected' | 'uploading' | 'ready' | 'error'
-type Section = 'Overview' | 'Data' | 'Validation' | 'EDA' | 'Discrimination' | 'Calibration' | 'Stability' | 'Challenger Models' | 'Findings' | 'Reports' | 'Methodology'
-type AnalysisSection = Exclude<Section, 'Overview' | 'Data' | 'Methodology' | 'Challenger Models'>
+type Section = 'Overview' | 'Data' | 'Validation' | 'EDA' | 'Discrimination' | 'Calibration' | 'Stability' | 'Challenger Models' | 'Fairness' | 'Findings' | 'Reports' | 'Methodology'
+type AnalysisSection = Exclude<Section, 'Overview' | 'Data' | 'Methodology' | 'Challenger Models' | 'Fairness'>
 type AnalysisStatus = 'not-run' | 'running' | 'ready' | 'failed' | 'blocked' | 'unavailable'
 type PredictionType = 'pd' | 'score'
 type ScoreDirection = 'higher-risk' | 'lower-risk'
@@ -429,7 +430,7 @@ type StabilityResult = {
   }
 }
 
-const navItems: Section[] = ['Overview', 'Data', 'Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Challenger Models', 'Findings', 'Reports', 'Methodology']
+const navItems: Section[] = ['Overview', 'Data', 'Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Challenger Models', 'Fairness', 'Findings', 'Reports', 'Methodology']
 const analysisSections: AnalysisSection[] = ['Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Findings', 'Reports']
 
 type MethodologyEntry = {
@@ -2529,7 +2530,7 @@ function App() {
           </div>
 
           <div className="optional-setting stacked">
-            <div className="setting-copy"><h3>Sensitive attributes</h3><p>Mark columns such as sex or age for future fairness and bias analysis.</p><UsedBy modules={['Fairness']} /></div>
+            <div className="setting-copy"><h3>Sensitive attributes</h3><p>Mark columns such as sex or age for fairness and bias analysis.</p><UsedBy modules={['Fairness']} /></div>
             <MultiColumnPicker columns={preview.columns} value={validationConfig.sensitiveColumns} onChange={(value) => setValidationConfig({...validationConfig, sensitiveColumns:value})} excluded={[validationConfig.predictionColumn, validationConfig.targetColumn]} />
           </div>
 
@@ -3942,12 +3943,15 @@ function App() {
         {activeSection === 'Calibration' && renderCalibration()}
         {activeSection === 'Stability' && renderStability()}
         <div hidden={activeSection !== 'Challenger Models'}>
-          <ChallengerPage key={JSON.stringify([preview?.dataset_id, validationConfig.targetColumn, validationConfig.positiveClass, validationConfig.predictionColumn, validationConfig.featureColumns, validationConfig.semanticTypes, validationReady])} datasetId={preview?.dataset_id} config={validationConfig} ready={validationReady} onOpenValidation={() => setActiveSection(preview ? 'Validation' : 'Data')} visible={activeSection === 'Challenger Models'} />
+          <ChallengerPage key={JSON.stringify([preview?.dataset_id, validationConfig.targetColumn, validationConfig.positiveClass, validationConfig.predictionColumn, validationConfig.predictionType, validationConfig.scoreDirection, validationConfig.featureColumns, validationConfig.semanticTypes, validationReady])} datasetId={preview?.dataset_id} config={validationConfig} ready={validationReady} onOpenValidation={() => setActiveSection(preview ? 'Validation' : 'Data')} visible={activeSection === 'Challenger Models'} />
+        </div>
+        <div hidden={activeSection !== 'Fairness'}>
+          <FairnessPage key={JSON.stringify([preview?.dataset_id, validationConfig, validationReady])} datasetId={preview?.dataset_id} config={validationConfig} ready={validationReady} visible={activeSection === 'Fairness'} onOpenValidation={() => setActiveSection(preview ? 'Validation' : 'Data')} />
         </div>
         {activeSection === 'Findings' && renderFindings()}
         {activeSection === 'Reports' && renderReports()}
         {activeSection === 'Methodology' && renderMethodology()}
-        {activeSection !== 'Overview' && activeSection !== 'Data' && activeSection !== 'Validation' && activeSection !== 'EDA' && activeSection !== 'Discrimination' && activeSection !== 'Calibration' && activeSection !== 'Stability' && activeSection !== 'Challenger Models' && activeSection !== 'Findings' && activeSection !== 'Reports' && activeSection !== 'Methodology' && renderAnalysisPage(activeSection)}
+        {activeSection !== 'Overview' && activeSection !== 'Data' && activeSection !== 'Validation' && activeSection !== 'EDA' && activeSection !== 'Discrimination' && activeSection !== 'Calibration' && activeSection !== 'Stability' && activeSection !== 'Challenger Models' && activeSection !== 'Fairness' && activeSection !== 'Findings' && activeSection !== 'Reports' && activeSection !== 'Methodology' && renderAnalysisPage(activeSection)}
       </main>
     </div>
   )

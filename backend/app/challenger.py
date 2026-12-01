@@ -101,6 +101,31 @@ def run_challenger(dataset_id: str, config: str):
                                   objective="binary:logistic", eval_metric="logloss",
                                   random_state=SEED, n_jobs=2, tree_method="hist")),
     ]
+    submitted = None
+    comparison_mask = np.ones(len(test), dtype=bool)
+    submitted_values = None
+    mode = cfg.get("predictionType")
+    if mode in ("pd", "score"):
+        def parse_output(row):
+            try:
+                value = float(row.get(prediction, ""))
+                return value if math.isfinite(value) and (mode != "pd" or 0 <= value <= 1) else np.nan
+            except (TypeError, ValueError):
+                return np.nan
+        submitted_values = np.array([parse_output(rows[i]) for i in test])
+        valid = np.isfinite(submitted_values)
+        if valid.any():
+            comparison_mask = valid
+            risk = submitted_values[valid]
+            if mode == "score" and cfg.get("scoreDirection") == "lower-risk":
+                risk = -risk
+            actual = y[test][valid]
+            submitted = {
+                "name": "Submitted Model",
+                "log_loss": float(log_loss(actual, risk, labels=[0, 1])) if mode == "pd" else None,
+                "auc": float(roc_auc_score(actual, risk)) if len(np.unique(actual)) == 2 else None,
+            }
+    actual = y[test][comparison_mask]
     results = []
     for name, model in models:
         model.fit(x_train, y[train])
@@ -115,18 +140,21 @@ def run_challenger(dataset_id: str, config: str):
                              for j, f in enumerate(features)], key=lambda item: -item["mean_abs_shap"])
         bases = np.asarray(explanation.base_values).reshape(-1)
         results.append({
-            "name": name, "log_loss": float(log_loss(y[test], probabilities, labels=[0, 1])),
-            "auc": float(roc_auc_score(y[test], probabilities)),
+            "name": name, "log_loss": float(log_loss(actual, probabilities[comparison_mask], labels=[0, 1])),
+            "auc": float(roc_auc_score(actual, probabilities[comparison_mask])) if len(np.unique(actual)) == 2 else None,
             "importance": importance,
             "shap_rows": [{"row": indexed_rows[int(test[sample[k]])][0],
                            "base_value": float(bases[k] if bases.size > 1 else bases[0]),
                            "probability": float(probabilities[sample[k]]),
                            "values": grouped[k].tolist()} for k in range(len(sample))],
         })
-    difference = results[0]["log_loss"] - results[1]["log_loss"]
+    candidates = results + ([submitted] if submitted and submitted["log_loss"] is not None else [])
+    best = min(item["log_loss"] for item in candidates)
+    winners = [item["name"] for item in candidates if abs(item["log_loss"] - best) < 1e-10]
     return {"features": features, "train_rows": len(train), "test_rows": len(test),
             "excluded_target_rows": len(dataset["rows"]) - len(rows),
             "train_default_rate": float(y[train].mean()), "test_default_rate": float(y[test].mean()),
             "shap_sample_rows": len(sample), "seed": SEED,
-            "winner": "Tie" if abs(difference) < 1e-10 else ("GLM" if difference < 0 else "XGBoost"),
+            "winner": winners[0] if len(winners) == 1 else "Tie",
+            "submitted": submitted, "comparison_rows": int(comparison_mask.sum()),
             "models": results}

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.calibration import run_calibration
 from app.challenger import run_challenger
+from app.fairness import run_fairness
 from app.dataset_io import MAX_ROWS, get_dataset, register_dataset
 from app.discrimination import run_discrimination
 from app.eda import _to_datetime, run_eda
@@ -204,3 +205,9 @@ async def stability_run(
 @app.post("/challenger/run")
 def challenger_run(dataset_id: str = Form(...), config: str = Form(...)):
     return run_challenger(dataset_id, config)
+
+
+@app.post("/fairness/run")
+def fairness_run(dataset_id: str = Form(...), config: str = Form(...), attribute: str = Form(...),
+                 acceptance: float = Form(0.7), bins: int = Form(3), boundaries: str = Form("")):
+    return run_fairness(dataset_id, config, attribute, acceptance, bins, boundaries)

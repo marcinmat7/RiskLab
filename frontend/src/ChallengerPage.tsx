@@ -3,8 +3,9 @@ import * as echarts from 'echarts'
 
 type Config = { featureColumns: string[]; targetColumn: string; positiveClass: string; predictionColumn: string; semanticTypes: Record<string, string> }
 type ShapRow = { row: number; base_value: number; probability: number; values: number[] }
-type Model = { name: string; log_loss: number; auc: number; importance: { feature: string; mean_abs_shap: number }[]; shap_rows: ShapRow[] }
-type Result = { features: string[]; train_rows: number; test_rows: number; excluded_target_rows: number; train_default_rate: number; test_default_rate: number; shap_sample_rows: number; seed: number; winner: string; models: Model[] }
+type MetricRow = { name: string; log_loss: number | null; auc: number | null }
+type Model = MetricRow & { importance: { feature: string; mean_abs_shap: number }[]; shap_rows: ShapRow[] }
+type Result = { features: string[]; train_rows: number; test_rows: number; excluded_target_rows: number; train_default_rate: number; test_default_rate: number; shap_sample_rows: number; seed: number; winner: string; models: Model[]; submitted: MetricRow | null; comparison_rows: number }
 
 function Importance({ model, visible }: { model: Model; visible: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -69,7 +70,8 @@ export function ChallengerPage({ datasetId, config, ready, onOpenValidation, vis
     {result && <>
       <section className="panel eda-section">
         <h2>Winner: {result.winner}</h2><p>Lower test log-loss wins. This comparison does not establish statistical significance.</p>
-        <div className="table-wrap flat"><table><thead><tr><th>Model</th><th>Test log-loss ↓</th><th>Test AUC</th></tr></thead><tbody>{result.models.map(m => <tr key={m.name}><td><strong>{m.name}{result.winner === m.name ? ' ★' : ''}</strong></td><td>{m.log_loss.toFixed(6)}</td><td>{m.auc.toFixed(4)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap flat"><table><thead><tr><th>Model</th><th>Test log-loss ↓</th><th>Test AUC</th></tr></thead><tbody>{[...(result.submitted ? [result.submitted] : []), ...result.models].map(m => <tr key={m.name}><td><strong>{m.name}{result.winner === m.name ? ' ★' : ''}</strong></td><td>{m.log_loss?.toFixed(6) ?? '—'}</td><td>{m.auc?.toFixed(4) ?? '—'}</td></tr>)}</tbody></table></div>
+        <p>Common evaluation rows: {result.comparison_rows.toLocaleString()} / {result.test_rows.toLocaleString()}. {result.submitted ? "Submitted model training overlap is unknown; score-only models do not compete on log-loss." : "Submitted predictions unavailable for comparison."}</p>
         <p>Train: {result.train_rows.toLocaleString()} rows ({(result.train_default_rate * 100).toFixed(2)}% defaults) · Test: {result.test_rows.toLocaleString()} rows ({(result.test_default_rate * 100).toFixed(2)}% defaults) · Missing target excluded: {result.excluded_target_rows}</p>
       </section>
       <section className="panel eda-section"><h2>SHAP explanations</h2><p>Same {result.shap_sample_rows} randomly sampled test observations for both models. Contributions are in log-odds, with encoded categories summed back to original features. Global charts show the top 20 by mean absolute grouped SHAP.</p></section>
