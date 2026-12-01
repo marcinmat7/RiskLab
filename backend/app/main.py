@@ -5,6 +5,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.calibration import run_calibration
+from app.challenger import run_challenger
 from app.dataset_io import MAX_ROWS, get_dataset, register_dataset
 from app.discrimination import run_discrimination
 from app.eda import _to_datetime, run_eda
@@ -198,3 +199,8 @@ async def stability_run(
     config: str = Form(...),
 ) -> dict[str, object]:
     return await run_stability(dataset_id=dataset_id, config=config)
+
+
+@app.post("/challenger/run")
+def challenger_run(dataset_id: str = Form(...), config: str = Form(...)):
+    return run_challenger(dataset_id, config)

@@ -1,5 +1,6 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts'
+import { ChallengerPage } from './ChallengerPage'
 import defaultFindingPolicyJson from './finding-policy.default.json'
 import { generateSelfContainedReport, type ReportFinding, type ReportInput } from './report'
 
@@ -28,8 +29,8 @@ type DatasetPreview = {
 }
 
 type UploadStatus = 'idle' | 'selected' | 'uploading' | 'ready' | 'error'
-type Section = 'Overview' | 'Data' | 'Validation' | 'EDA' | 'Discrimination' | 'Calibration' | 'Stability' | 'Findings' | 'Reports' | 'Methodology'
-type AnalysisSection = Exclude<Section, 'Overview' | 'Data' | 'Methodology'>
+type Section = 'Overview' | 'Data' | 'Validation' | 'EDA' | 'Discrimination' | 'Calibration' | 'Stability' | 'Challenger Models' | 'Findings' | 'Reports' | 'Methodology'
+type AnalysisSection = Exclude<Section, 'Overview' | 'Data' | 'Methodology' | 'Challenger Models'>
 type AnalysisStatus = 'not-run' | 'running' | 'ready' | 'failed' | 'blocked' | 'unavailable'
 type PredictionType = 'pd' | 'score'
 type ScoreDirection = 'higher-risk' | 'lower-risk'
@@ -428,7 +429,7 @@ type StabilityResult = {
   }
 }
 
-const navItems: Section[] = ['Overview', 'Data', 'Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Findings', 'Reports', 'Methodology']
+const navItems: Section[] = ['Overview', 'Data', 'Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Challenger Models', 'Findings', 'Reports', 'Methodology']
 const analysisSections: AnalysisSection[] = ['Validation', 'EDA', 'Discrimination', 'Calibration', 'Stability', 'Findings', 'Reports']
 
 type MethodologyEntry = {
@@ -2533,7 +2534,7 @@ function App() {
           </div>
 
           <div className="optional-setting stacked">
-            <div className="setting-copy"><h3>Model features</h3><p>Select variables used to build the submitted model. RiskLab will later use them for challenger models and explainability.</p><UsedBy modules={['Challenger models', 'SHAP']} /></div>
+            <div className="setting-copy"><h3>Model features</h3><p>Select variables used to build the submitted model. RiskLab uses them for challenger models and explainability.</p><UsedBy modules={['Challenger models', 'SHAP']} /></div>
             <div className="picker-toolbar"><button className="text-button" onClick={() => setValidationConfig({...validationConfig, featureColumns:preview.columns.filter((c) => ![validationConfig.predictionColumn, validationConfig.targetColumn].includes(c))})}>Select all available</button><button className="text-button" onClick={() => setValidationConfig({...validationConfig, featureColumns:[]})}>Clear</button></div>
             <MultiColumnPicker columns={preview.columns} value={validationConfig.featureColumns} onChange={(value) => setValidationConfig({...validationConfig, featureColumns:value})} excluded={[validationConfig.predictionColumn, validationConfig.targetColumn]} />
           </div>
@@ -3940,10 +3941,13 @@ function App() {
         {activeSection === 'Discrimination' && renderDiscrimination()}
         {activeSection === 'Calibration' && renderCalibration()}
         {activeSection === 'Stability' && renderStability()}
+        <div hidden={activeSection !== 'Challenger Models'}>
+          <ChallengerPage key={JSON.stringify([preview?.dataset_id, validationConfig.targetColumn, validationConfig.positiveClass, validationConfig.predictionColumn, validationConfig.featureColumns, validationConfig.semanticTypes, validationReady])} datasetId={preview?.dataset_id} config={validationConfig} ready={validationReady} onOpenValidation={() => setActiveSection(preview ? 'Validation' : 'Data')} visible={activeSection === 'Challenger Models'} />
+        </div>
         {activeSection === 'Findings' && renderFindings()}
         {activeSection === 'Reports' && renderReports()}
         {activeSection === 'Methodology' && renderMethodology()}
-        {activeSection !== 'Overview' && activeSection !== 'Data' && activeSection !== 'Validation' && activeSection !== 'EDA' && activeSection !== 'Discrimination' && activeSection !== 'Calibration' && activeSection !== 'Stability' && activeSection !== 'Findings' && activeSection !== 'Reports' && activeSection !== 'Methodology' && renderAnalysisPage(activeSection)}
+        {activeSection !== 'Overview' && activeSection !== 'Data' && activeSection !== 'Validation' && activeSection !== 'EDA' && activeSection !== 'Discrimination' && activeSection !== 'Calibration' && activeSection !== 'Stability' && activeSection !== 'Challenger Models' && activeSection !== 'Findings' && activeSection !== 'Reports' && activeSection !== 'Methodology' && renderAnalysisPage(activeSection)}
       </main>
     </div>
   )
