@@ -4,6 +4,7 @@ import defaultFindingPolicyJson from './finding-policy.default.json'
 import { generateSelfContainedReport, type ReportFinding, type ReportInput } from './report'
 
 type HealthResponse = { status: string; service: string }
+type DateRange = { min_date: string | null; max_date: string | null }
 
 type PreviewRow = {
   row_number: number
@@ -901,6 +902,7 @@ function App() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>('idle')
   const [validationConfig, setValidationConfig] = useState<ValidationConfig>(initialConfig)
+  const [dateRange, setDateRange] = useState<{ key: string; range: DateRange | null } | null>(null)
   const [findingPolicy, setFindingPolicy] = useState<FindingPolicy>(defaultFindingPolicy)
   const [findingPolicyMessage, setFindingPolicyMessage] = useState<string | null>(null)
   const [fullRunStatus, setFullRunStatus] = useState<'idle' | 'running' | 'ready' | 'failed'>('idle')
@@ -960,6 +962,32 @@ function App() {
       .then(setHealth)
       .catch((err: Error) => setHealthError(err.message))
   }, [])
+
+  const timeDatasetId = preview?.dataset_id
+  const timeColumn = validationConfig.timeColumn
+  const dateRangeKey = JSON.stringify([timeDatasetId, timeColumn])
+
+  useEffect(() => {
+    if (!timeDatasetId || !timeColumn) {
+      setDateRange(null)
+      return
+    }
+    const controller = new AbortController()
+    setDateRange(null)
+    const query = new URLSearchParams({ column: timeColumn })
+    fetch(`http://localhost:8000/datasets/${encodeURIComponent(timeDatasetId)}/date-range?${query}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        return response.json() as Promise<DateRange>
+      })
+      .then((range) => {
+        if (!controller.signal.aborted) setDateRange({ key: dateRangeKey, range })
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDateRange({ key: dateRangeKey, range: null })
+      })
+    return () => controller.abort()
+  }, [timeDatasetId, timeColumn, dateRangeKey])
 
   const targetValues = useMemo(() => {
     if (!preview || !validationConfig.targetColumn) return []
@@ -2472,6 +2500,15 @@ function App() {
               <label className="form-field compact-field"><span>Time column</span><select value={validationConfig.timeColumn} onChange={(e) => setValidationConfig({...validationConfig, timeColumn:e.target.value, ...(e.target.value ? {} : { timeCutoffDate:'', timeCutoffAsSegment:false })})}><option value="">Not configured</option>{preview.columns.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
               {validationConfig.timeColumn && (
                 <div className="time-cutoff-config">
+                  <small className="eda-muted" role="status">
+                    {dateRange?.key !== dateRangeKey
+                      ? 'Loading date range…'
+                      : !dateRange.range
+                        ? 'Date range unavailable.'
+                        : dateRange.range.min_date && dateRange.range.max_date
+                          ? `Min date: ${dateRange.range.min_date} · Max date: ${dateRange.range.max_date}`
+                          : 'No valid dates found in this column.'}
+                  </small>
                   <label className="form-field"><span>Time cut-off</span><input type="date" value={validationConfig.timeCutoffDate} onChange={(e) => setValidationConfig({...validationConfig, timeCutoffDate:e.target.value, timeCutoffAsSegment:e.target.value ? validationConfig.timeCutoffAsSegment : false})} /><small>Shown as a vertical dashed marker on time-series charts.</small></label>
                   <label className="cutoff-segment-toggle"><input type="checkbox" checked={validationConfig.timeCutoffAsSegment} disabled={!validationConfig.timeCutoffDate} onChange={(e) => setValidationConfig({...validationConfig, timeCutoffAsSegment:e.target.checked})} /><span><strong>Treat cut-off as an analysis segment</strong><small>Create reusable pre/post groups for subgroup analyses.</small></span></label>
                   {validationConfig.timeCutoffDate && validationConfig.timeCutoffAsSegment && (

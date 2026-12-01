@@ -1,13 +1,13 @@
 import random
 from datetime import datetime
 
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.calibration import run_calibration
-from app.dataset_io import MAX_ROWS, register_dataset
+from app.dataset_io import MAX_ROWS, get_dataset, register_dataset
 from app.discrimination import run_discrimination
-from app.eda import run_eda
+from app.eda import _to_datetime, run_eda
 from app.stability import run_stability
 from app.validation import run_validation
 
@@ -126,6 +126,27 @@ async def upload_dataset(file: UploadFile = File(...)) -> dict[str, object]:
         "delimiter": dataset["delimiter"] or None,
         "warning": warning,
         "max_rows": MAX_ROWS,
+    }
+
+
+@app.get("/datasets/{dataset_id}/date-range")
+def dataset_date_range(dataset_id: str, column: str) -> dict[str, str | None]:
+    dataset = get_dataset(dataset_id)
+    if column not in dataset["columns"]:
+        raise HTTPException(status_code=400, detail="Unknown dataset column.")
+
+    minimum = maximum = None
+    for row in dataset["rows"]:
+        parsed = _to_datetime(row.get(column))
+        if parsed is None:
+            continue
+        day = parsed.date()
+        minimum = day if minimum is None else min(minimum, day)
+        maximum = day if maximum is None else max(maximum, day)
+
+    return {
+        "min_date": minimum.isoformat() if minimum is not None else None,
+        "max_date": maximum.isoformat() if maximum is not None else None,
     }
 
 
