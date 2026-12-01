@@ -66,12 +66,13 @@ def decision_summary(groups):
             "predictive_parity_gap": gap([g["accepted_default_rate"] for g in groups])}
 
 
-def acceptance_threshold(risk, target):
+def acceptance_threshold(risk, target, counts=None, ordered=None):
     # Select the closest attainable count using one common threshold.
     # Never split observations with equal risk; on equal distance prefer fewer accepts.
-    ordered = np.sort(risk)
-    ends = np.flatnonzero(np.r_[ordered[1:] != ordered[:-1], True]) + 1
-    counts = np.r_[0, ends]
+    if counts is None or ordered is None:
+        ordered = np.sort(risk)
+        ends = np.flatnonzero(np.r_[ordered[1:] != ordered[:-1], True]) + 1
+        counts = np.r_[0, ends]
     best = int(counts[np.argmin(np.abs(counts - target*len(risk)))])
     return float(ordered[best-1]) if best else None
 
@@ -159,7 +160,9 @@ def run_fairness(dataset_id, config, attribute, acceptance=0.7, bins=3, boundari
                         "good_acceptance": ratio(a-bad,n-defaults), "bad_acceptance": ratio(bad,defaults),
                         "accepted_default_rate": ratio(bad,a), "accepted": a})
         return out
-    threshold = acceptance_threshold(risk, acceptance)
+    ordered = np.sort(risk)
+    counts = np.r_[0, np.flatnonzero(np.r_[ordered[1:] != ordered[:-1], True]) + 1]
+    threshold = acceptance_threshold(risk, acceptance, counts, ordered)
     decisions = at_threshold(threshold)
     groups = []
     for (key, idx, _, _), dec in zip(prepared, decisions):
@@ -189,7 +192,7 @@ def run_fairness(dataset_id, config, attribute, acceptance=0.7, bins=3, boundari
                        "calibration_curve": curve, **dec})
     sweep = []
     for t in np.linspace(.05,.95,19):
-        th = acceptance_threshold(risk, float(t))
+        th = acceptance_threshold(risk, float(t), counts, ordered)
         ds = at_threshold(th)
         sweep.append({"target": float(t), "actual": sum(d["accepted"] for d in ds)/len(y), **decision_summary(ds)})
     return {"attribute": attribute, "numeric": numeric, "boundaries": edges,
